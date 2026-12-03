@@ -10,15 +10,17 @@ from .acciones import (
     por_id,
     por_xpath,
 )
+from .datos import leer_datos
 from .login import Selectores, iniciar_sesion
 from .navegador import abrir_navegador, cerrar_navegador, esperar
 from .sunat import (
-    cerrar_aviso_sunat,
+    cerrar_avisos_sunat,
     iniciar_sesion_sunat,
     nombre_sesion_sunat,
 )
 
 __all__ = [
+    "leer_datos",
     "abrir_navegador",
     "cerrar_navegador",
     "esperar",
@@ -34,5 +36,5 @@ __all__ = [
     "por_xpath",
     "iniciar_sesion_sunat",
     "nombre_sesion_sunat",
-    "cerrar_aviso_sunat",
+    "cerrar_avisos_sunat",
 ]
