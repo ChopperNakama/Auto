@@ -3,6 +3,7 @@
 import time
 
 from selenium.common.exceptions import TimeoutException, WebDriverException
+from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as EC
@@ -76,6 +77,54 @@ def iniciar_sesion_sunat(
 def nombre_sesion_sunat(driver: WebDriver) -> str:
     """Devuelve el texto 'Bienvenido, ...' del menú."""
     return driver.find_element(*NOMBRE_USUARIO).text
+
+
+def seleccionar_sire_sunat(driver: WebDriver, timeout: int = 15) -> str:
+    """Abre el menú 'Sistema Integrado de Registros Electrónicos'.
+
+    Deja visible el submenú 'Registros Electrónicos' y devuelve la URL.
+    """
+    opcion = (
+        By.XPATH,
+        "//li[contains(@class, 'nivel1')]"
+        "[.//span[normalize-space()='Sistema Integrado de Registros Electronicos']]",
+    )
+    submenu = (
+        By.XPATH,
+        "//li[contains(@class, 'nivel2')]"
+        "[.//span[normalize-space()='Registros Electronicos']]",
+    )
+
+    espera = WebDriverWait(driver, timeout)
+    espera.until(EC.element_to_be_clickable(opcion)).click()
+    espera.until(EC.visibility_of_element_located(submenu))
+    return driver.current_url
+
+
+def abrir_registros_electronicos_sunat(driver: WebDriver, timeout: int = 15) -> str:
+    """Entra a 'Registros Electrónicos' y deja visibles sus opciones.
+
+    Opciones que aparecen: Registro de Ventas e Ingresos, Registro de Compras
+    y Generación de Registros Electrónicos.
+    """
+    seleccionar_sire_sunat(driver, timeout)
+
+    submenu = (
+        By.XPATH,
+        "//li[contains(@class, 'nivel2')]"
+        "[.//span[normalize-space()='Registros Electronicos']]",
+    )
+    primera_opcion = (
+        By.XPATH,
+        "//li[contains(@class, 'nivel3')]"
+        "[.//span[normalize-space()='Registro de Ventas e Ingresos Electronico']]",
+    )
+
+    espera = WebDriverWait(driver, timeout)
+    opcion = espera.until(EC.visibility_of_element_located(submenu))
+    ActionChains(driver).move_to_element(opcion).click().perform()
+    espera.until(EC.visibility_of_element_located(primera_opcion))
+    return driver.current_url
 
 
 def _cerrar_uno(driver: WebDriver) -> bool:

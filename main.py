@@ -16,11 +16,13 @@ from selenium.common.exceptions import WebDriverException
 
 from Pasos import (
     abrir_navegador,
+    abrir_registros_electronicos_sunat,
     cerrar_avisos_sunat,
     cerrar_navegador,
     iniciar_sesion_sunat,
     leer_datos,
     nombre_sesion_sunat,
+    seleccionar_sire_sunat,
 )
 
 BASE = Path(__file__).resolve().parent
@@ -43,6 +45,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Login automático en SUNAT SOL")
     parser.add_argument("--visible", action="store_true", help="mostrar el navegador")
     parser.add_argument(
+        "--sire",
+        action="store_true",
+        help="abrir el menú Sistema Integrado de Registros Electrónicos",
+    )
+    parser.add_argument(
+        "--registros",
+        action="store_true",
+        help="entrar a Registros Electrónicos (incluye --sire)",
+    )
+    parser.add_argument(
         "--esperar",
         type=int,
         default=0,
@@ -59,6 +71,14 @@ def main() -> None:
         print("Login OK:", url)
         print("Sesión:", nombre_sesion_sunat(driver))
         print("Avisos cerrados:", cerrar_avisos_sunat(driver))
+
+        if args.sire or args.registros:
+            seleccionar_sire_sunat(driver)
+            print("Menú SIRE abierto")
+
+        if args.registros:
+            abrir_registros_electronicos_sunat(driver)
+            print("Registros Electrónicos abierto")
 
         if args.visible:
             if args.esperar > 0:

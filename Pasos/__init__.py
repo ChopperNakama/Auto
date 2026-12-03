@@ -14,9 +14,11 @@ from .datos import leer_datos
 from .login import Selectores, iniciar_sesion
 from .navegador import abrir_navegador, cerrar_navegador, esperar
 from .sunat import (
+    abrir_registros_electronicos_sunat,
     cerrar_avisos_sunat,
     iniciar_sesion_sunat,
     nombre_sesion_sunat,
+    seleccionar_sire_sunat,
 )
 
 __all__ = [
@@ -37,4 +39,6 @@ __all__ = [
     "iniciar_sesion_sunat",
     "nombre_sesion_sunat",
     "cerrar_avisos_sunat",
+    "seleccionar_sire_sunat",
+    "abrir_registros_electronicos_sunat",
 ]
