@@ -3,7 +3,6 @@
 import time
 
 from selenium.common.exceptions import TimeoutException, WebDriverException
-from selenium.webdriver import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as EC
@@ -38,6 +37,19 @@ BOTONES_CERRAR = (
     (By.XPATH, "//button[contains(normalize-space(), 'Ahora no')]"),
     (By.XPATH, "//button[contains(normalize-space(), 'No, gracias')]"),
 )
+
+
+def _visible(driver: WebDriver, elemento) -> bool:
+    return bool(
+        driver.execute_script(
+            """const e=arguments[0];
+            if(!e) return false;
+            const s=getComputedStyle(e);
+            return s.display!=='none' && s.visibility!=='hidden'
+                   && e.getClientRects().length>0;""",
+            elemento,
+        )
+    )
 
 
 def iniciar_sesion_sunat(
@@ -96,8 +108,13 @@ def seleccionar_sire_sunat(driver: WebDriver, timeout: int = 15) -> str:
     )
 
     espera = WebDriverWait(driver, timeout)
-    espera.until(EC.element_to_be_clickable(opcion)).click()
-    espera.until(EC.visibility_of_element_located(submenu))
+
+    # Idempotente: si el submenú ya está abierto, no volver a hacer clic.
+    visibles = driver.find_elements(*submenu)
+    if not (visibles and _visible(driver, visibles[0])):
+        elemento = espera.until(EC.presence_of_element_located(opcion))
+        driver.execute_script("arguments[0].click()", elemento)
+        espera.until(EC.visibility_of_element_located(submenu))
     return driver.current_url
 
 
@@ -121,9 +138,14 @@ def abrir_registros_electronicos_sunat(driver: WebDriver, timeout: int = 15) -> 
     )
 
     espera = WebDriverWait(driver, timeout)
-    opcion = espera.until(EC.visibility_of_element_located(submenu))
-    ActionChains(driver).move_to_element(opcion).click().perform()
-    espera.until(EC.visibility_of_element_located(primera_opcion))
+    visibles = driver.find_elements(*primera_opcion)
+    if not (visibles and _visible(driver, visibles[0])):
+        opcion = espera.until(EC.visibility_of_element_located(submenu))
+        driver.execute_script(
+            "arguments[0].scrollIntoView({block:'center'}); arguments[0].click();",
+            opcion,
+        )
+        espera.until(EC.visibility_of_element_located(primera_opcion))
     return driver.current_url
 
 
