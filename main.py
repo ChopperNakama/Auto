@@ -7,21 +7,26 @@ Uso:
     python main.py --visible           # muestra el navegador y espera a que lo cierres
     python main.py --visible --esperar 60   # espera 60 segundos y cierra
     python main.py --visible --propuesta --fila 7 --anio 2026 --mes NOV
+    python main.py --visible --propuesta --compras --fila 7 --anio 2026 --mes NOV
 """
 
 import argparse
+import re
 import time
 from pathlib import Path
 
 from selenium.common.exceptions import WebDriverException
 
 from Pasos import (
+    abrir_gestion_compras_sunat,
     abrir_gestion_ventas_sunat,
     abrir_navegador,
     abrir_registros_electronicos_sunat,
     cerrar_avisos_sunat,
     cerrar_navegador,
+    extraer_propuesta_rce_sunat,
     extraer_propuesta_rvie_sunat,
+    guardar_excel_combinado,
     guardar_propuesta_excel,
     iniciar_sesion_sunat,
     leer_datos,
@@ -32,6 +37,26 @@ from Pasos import (
 BASE = Path(__file__).resolve().parent
 CREDENCIALES = BASE / "Data" / "credenciales.csv"
 SALIDAS = BASE / "Salidas"
+
+
+def _destino_excel(args, sesion: str, hay_ventas: bool, hay_compras: bool) -> Path:
+    """Ruta de salida por defecto según lo extraído.
+
+    Ventas + Compras: ``Salidas/<NOMBRE_DEL_TITULAR>_Propuesta_<año>-<mes>.xlsx``.
+    Solo Ventas: ``Propuesta_RVIE_<año>-<mes>.xlsx``; solo Compras:
+    ``Propuesta_RCE_<año>-<mes>.xlsx``. ``--excel`` siempre manda.
+    """
+    if args.excel:
+        return Path(args.excel)
+    if hay_ventas and hay_compras:
+        nombre = sesion.split(",", 1)[-1]
+        nombre = re.sub(r"[^A-Za-z0-9]+", "_", nombre).strip("_").upper()
+        if nombre:
+            return SALIDAS / f"{nombre}_Propuesta_{args.anio}-{args.mes}.xlsx"
+        return SALIDAS / f"Propuesta_RVIE_RCE_{args.anio}-{args.mes}.xlsx"
+    if hay_compras:
+        return SALIDAS / f"Propuesta_RCE_{args.anio}-{args.mes}.xlsx"
+    return SALIDAS / f"Propuesta_RVIE_{args.anio}-{args.mes}.xlsx"
 
 
 def esperar_cierre(driver) -> None:
@@ -65,6 +90,12 @@ def main() -> None:
         help="extraer la Propuesta del RVIE a Excel (incluye --registros)",
     )
     parser.add_argument(
+        "--compras",
+        action="store_true",
+        help="extraer la Propuesta del RCE a Excel (incluye --registros); "
+        "con --propuesta genera un Excel combinado (hojas Ventas y Compras)",
+    )
+    parser.add_argument(
         "--anio",
         default="2026",
         help="año del período a consultar (por defecto 2026)",
@@ -77,7 +108,8 @@ def main() -> None:
     parser.add_argument(
         "--excel",
         default=None,
-        help="ruta del Excel de salida (por defecto Salidas/Propuesta_RVIE_<año>-<mes>.xlsx)",
+        help="ruta del Excel de salida (por defecto según --propuesta/--compras; "
+        "combinado: Salidas/<TITULAR>_Propuesta_<año>-<mes>.xlsx)",
     )
     parser.add_argument(
         "--esperar",
@@ -109,28 +141,49 @@ def main() -> None:
     try:
         url = iniciar_sesion_sunat(driver, ruc, usuario, clave)
         print("Login OK:", url)
-        print("Sesión:", nombre_sesion_sunat(driver))
+        sesion = nombre_sesion_sunat(driver)
+        print("Sesión:", sesion)
         print("Avisos cerrados:", cerrar_avisos_sunat(driver))
 
-        if args.registros or args.propuesta:
+        if args.registros or args.propuesta or args.compras:
             abrir_registros_electronicos_sunat(driver)
             print("Registros Electrónicos abierto")
         elif args.sire:
             seleccionar_sire_sunat(driver)
             print("Menú SIRE abierto")
 
+        datos_ventas = None
+        datos_compras = None
+
         if args.propuesta:
             abrir_gestion_ventas_sunat(driver)
             print("Gestión de Ventas e Ingresos abierto")
+            datos_ventas = extraer_propuesta_rvie_sunat(driver, args.anio, args.mes)
 
-            datos = extraer_propuesta_rvie_sunat(driver, args.anio, args.mes)
-            destino = (
-                Path(args.excel)
-                if args.excel
-                else SALIDAS / f"Propuesta_RVIE_{args.anio}-{args.mes}.xlsx"
+        if args.compras:
+            abrir_gestion_compras_sunat(driver)
+            print("Gestión de Compras abierto")
+            datos_compras = extraer_propuesta_rce_sunat(driver, args.anio, args.mes)
+
+        if datos_ventas is not None or datos_compras is not None:
+            destino = _destino_excel(
+                args,
+                sesion,
+                datos_ventas is not None,
+                datos_compras is not None,
             )
-            ruta = guardar_propuesta_excel(datos, destino)
-            print(f"Excel guardado: {ruta} ({len(datos['filas'])} registros)")
+            if datos_ventas is not None and datos_compras is not None:
+                ruta = guardar_excel_combinado(datos_ventas, datos_compras, destino)
+            elif datos_ventas is not None:
+                ruta = guardar_propuesta_excel(datos_ventas, destino)
+            else:
+                ruta = guardar_excel_combinado(None, datos_compras, destino)
+            total_registros = sum(
+                len(d["filas"])
+                for d in (datos_ventas, datos_compras)
+                if d is not None
+            )
+            print(f"Excel guardado: {ruta} ({total_registros} registros)")
 
         if args.visible:
             if args.esperar > 0:

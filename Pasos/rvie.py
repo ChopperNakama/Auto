@@ -236,7 +236,7 @@ def _tabla_visible(driver: WebDriver):
 def _total_registros(driver: WebDriver) -> int | None:
     for e in driver.find_elements(By.XPATH, "//*[contains(text(),'de un total')]"):
         if e.is_displayed():
-            m = re.search(r"de un total\s+([\d,]+)\s+registros", e.text)
+            m = re.search(r"de un total(?:\s+de)?\s+([\d,]+)\s+registros", e.text)
             if m:
                 return int(m.group(1).replace(",", ""))
     return None

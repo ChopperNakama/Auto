@@ -11,9 +11,10 @@ from .acciones import (
     por_xpath,
 )
 from .datos import leer_datos
-from .excel import guardar_propuesta_excel
+from .excel import guardar_excel_combinado, guardar_propuesta_excel
 from .login import Selectores, iniciar_sesion
 from .navegador import abrir_navegador, cerrar_navegador, esperar
+from .rce import abrir_gestion_compras_sunat, extraer_propuesta_rce_sunat
 from .rvie import (
     abrir_gestion_ventas_sunat,
     abrir_pestana_sunat,
@@ -50,5 +51,8 @@ __all__ = [
     "abrir_gestion_ventas_sunat",
     "abrir_pestana_sunat",
     "extraer_propuesta_rvie_sunat",
+    "abrir_gestion_compras_sunat",
+    "extraer_propuesta_rce_sunat",
     "guardar_propuesta_excel",
+    "guardar_excel_combinado",
 ]
